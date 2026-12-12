@@ -87,7 +87,7 @@ function loadClient() {
   const registered = [];
   const ctx = {
     get: () => undefined,
-    effect: () => {},
+    effect: (run) => run(),
     slots: {
       inject(name, build) {
         assert.equal(name, 'conversation.composer.dock');
@@ -168,6 +168,21 @@ test('the dock entry keeps its registration contract', () => {
   assert.equal(entry.entry.id, 'opencode-go-usage');
   assert.equal(entry.entry.order, 2);
   assert.equal(entry.entry.locale, 'opencode-go-usage');
+});
+
+test('a squeezed dock shrinks the pill instead of overlapping its neighbours', () => {
+  const { styleTags } = loadClient();
+  assert.equal(styleTags.length, 1, 'apply() must inject exactly one stylesheet');
+  const css = styleTags[0].textContent;
+  // Window names ellipsize first; the brand, rings and percentages stay put,
+  // and the pill clips whatever still does not fit rather than spilling over
+  // the neighbouring dock pills.
+  assert.match(css, /\.ocgu_pill\{[^}]*min-width:0[^}]*overflow:hidden/, 'pill must shrink and clip its contents');
+  assert.match(css, /\.ocgu_seg\{[^}]*min-width:0/, 'segments must shrink below their content');
+  assert.match(css, /\.ocgu_name\{[^}]*min-width:0[^}]*overflow:hidden[^}]*text-overflow:ellipsis/, 'window names must ellipsize');
+  assert.match(css, /\.ocgu_pct\{[^}]*flex:none/, 'percentages must stay readable while names shrink');
+  assert.match(css, /\.ocgu_mark\{[^}]*flex:none/, 'the brand mark must stay put while segments shrink');
+  assert.match(css, /\.ocgu_status\{[^}]*min-width:0[^}]*overflow:hidden[^}]*text-overflow:ellipsis/, 'the loading/error reading must ellipsize too');
 });
 
 /** Depth-first search over the small React element tree. */
