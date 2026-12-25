@@ -13,13 +13,13 @@ Replace `web` with the profile you actually use. The command writes the bundle i
 [![license](https://img.shields.io/github/license/anthony1x6000/dsh-plugin-opencode-go-usage.svg)](LICENSE)
 [![release](https://img.shields.io/github/v/release/anthony1x6000/dsh-plugin-opencode-go-usage?style=flat-square)](https://github.com/anthony1x6000/dsh-plugin-opencode-go-usage/releases)
 
-Live OpenCode Go subscription usage for DeepSeek Harness, as a compact meter in the composer dock: the rolling 5-hour, weekly and monthly windows as small rings with used percentages (70% amber, 90% red), plus a click-open detail card with per-window progress bars and reset countdowns. The Host half polls `https://opencode.ai/zen/go/v1/usage` on demand and serves one same-origin JSON route, so the API key never reaches the browser. The meter mounts only while the Session's active model belongs to the `opencode-go` provider.
+Live OpenCode Go subscription usage for DeepSeek Harness, as a compact pill in the composer dock: the rolling 5-hour, weekly and monthly windows as small rings with used percentages (70% amber, 90% red), plus a click-open detail card with per-window progress bars and reset countdowns. The Host half polls `https://opencode.ai/zen/go/v1/usage` on demand and serves one same-origin JSON route, so the API key never reaches the browser. The meter mounts only while the Session's active model belongs to the `opencode-go` provider.
 
 ## Features
 
-- **Composer-dock meter**: three small rings (`5h` rolling / `Week` / `Month`) with used percentages in `conversation.composer.dock`; the ring styling matches the "context usage" ring under the composer (14px viewBox, 2px stroke, theme token colors), amber at 70%, red at 90%.
+- **Composer-dock meter**: a bordered pill matching the Antigravity and Command Code usage meters (24px tall, 999px radius, 0.5px border, 11px type), with a bold `Go` label and three small rings (`5h` rolling / `Week` / `Month`) with used percentages in `conversation.composer.dock`; the ring styling matches the "context usage" ring under the composer (14px viewBox, 2px stroke, theme token colors), green under 70%, amber at 70%, red at 90%.
 - **Model gating**: mounts only while the Session's active model belongs to `opencode-go`; a model just picked in the dropdown (before sending) shows immediately, switching to another provider unmounts the whole strip, stops polling and closes an open detail card, and a fresh Session shows nothing until a model is explicitly selected or a turn runs.
-- **Click the whole strip for a detail card**: the layout mirrors the official `stat-dialog` card, one row per window (window name + right-aligned bold percentage) with quota progress bars, plus reset countdowns and reset times; the footer shows the data source, update time and a "Refresh" button, and it closes on an outside click or Esc.
+- **Click the whole strip for a detail card**: a 300px card matching the Antigravity and Command Code usage cards, with a title row and "Refresh" button, one progress row per window (window name + right-aligned bold percentage, quota bar, reset countdown and reset time), and a small footer with the data source and update time; it closes on an outside click or Esc.
 - **Silent refresh**: the page reads the same-origin JSON route every 20 seconds (paused while the tab is hidden); the Host enforces a 15-second minimum upstream interval and shares one result across pages; background polling never dims or flashes, and a transient failure keeps the last good reading.
 - **Key never enters the browser**: the Host resolves the key via `config → credential store → OpenCode auth.json` and calls upstream directly; the browser only receives percentages from `GET /opencode-go-usage.json`.
 - **Zero npm dependencies, no build step**: `npm run validate` self-checks the manifest, syntax, locale, icon and style tokens.
@@ -72,9 +72,9 @@ Requirement: the DSH web composition (includes `webserver` / `client-modules` / 
 
 ## Usage
 
-The meter roughly looks like: `Go  5h ◔6%  ·  Week ◔2%  ·  Month ◔15%`
+The meter roughly looks like: `Go  5h ◔6%  Week ◔2%  Month ◔15%` inside a bordered pill.
 
-There are no hover details; click the whole strip to open the detail card. The card is `max-content` wide, capped at `min(440px, 100vw - 24px)`; the detail area is a two-column grid `minmax(76px,auto) / minmax(0,1fr)`, the same layout as the neighbouring "Token usage" and "Session stats" popovers.
+There are no hover details; click the whole strip to open the detail card. The card is 300px wide (capped at `100vw - 24px`), with one progress row per window, matching the neighbouring Antigravity and Command Code usage cards.
 
 ## Data source
 
@@ -131,7 +131,7 @@ No configuration is needed by default. To adjust it, override by id in the profi
 | File | Purpose |
 |---|---|
 | `index.js` | Host half: resolves the key, calls the usage endpoint, registers the same-origin JSON route (on-demand refresh, coalesced concurrent requests) |
-| `client.js` | Browser half: dock ring meter + click-open detail card, mounts only in `opencode-go` sessions, polls the route, theme-token styling, English strings |
+| `client.js` | Browser half: dock pill meter + click-open detail card, mounts only in `opencode-go` sessions, polls the route, theme-token styling, English strings |
 | `cordis.patch.yml` | Inserts the `opencode-go-usage` host row |
 | `locale/*.json` | Title and description shown in the plugin manager |
 | `icon.svg` | Plugin icon (original) |
