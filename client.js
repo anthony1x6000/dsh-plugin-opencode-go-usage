@@ -98,6 +98,11 @@ window.__ModuleLoader__.load({
       return Math.min(100, Math.max(0, n));
     }
 
+    /** Whole-percent reading, matching the neighbouring dock meters. */
+    function formatPercent(percent) {
+      return `${Math.round(clampPercent(percent))}%`;
+    }
+
     /** Tone token for a used percentage; the CSS picks the color token. */
     function toneOf(percent) {
       if (percent >= 90) return 'danger';
@@ -168,7 +173,7 @@ window.__ModuleLoader__.load({
         for (const key of WINDOW_KEYS) {
           const window = snapshot.windows?.[key];
           if (!window) continue;
-          parts.push(`${t(`tool.${key}`)} ${Math.round(clampPercent(window.percent))}%`);
+          parts.push(`${t(`tool.${key}`)} ${formatPercent(window.percent)}`);
         }
       } else if (snapshot && snapshot.code) {
         parts.push(errorText(snapshot, t));
@@ -275,10 +280,9 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The click-open detail card. Metrics (16px padding, 12px/18px type,
-     * 76px label column, 6px/16px grid gaps, a 10px title rule) are copied
-     * from the shipped stat-dialog card so it sits visually beside the
-     * `Token usage` and `Session stats` popovers.
+     * The click-open detail card, matching the neighbouring Antigravity and
+     * Command Code usage cards: a 300px card with a title row + Refresh button
+     * and one progress row per window.
      */
     function UsagePanel({ snapshot, phase, busy, t, onRefresh, panelRef, style }) {
       const ready = phase === 'ready' && snapshot && snapshot.ok === true;
@@ -288,7 +292,6 @@ window.__ModuleLoader__.load({
           : '';
 
       let headlinePercent = 0;
-      let headlineKey = 'monthly';
       const rows = [];
       if (ready) {
         for (const key of WINDOW_KEYS) {
@@ -298,28 +301,29 @@ window.__ModuleLoader__.load({
           const tone = toneOf(percent);
           if (percent >= headlinePercent) {
             headlinePercent = percent;
-            headlineKey = key;
           }
           const resetMs = typeof window.resetsAt === 'string' ? Date.parse(window.resetsAt) : Number.NaN;
           const meta = Number.isFinite(resetMs)
             ? `${t('panel.resets')} ${formatRemaining(resetMs - Date.now(), t)} · ${formatResetClock(window.resetsAt)} ${t('panel.resetAt')}`
             : t('panel.noReset');
-          rows.push(h('span', { key: `${key}-label`, className: 'ocgu_panel_dt' }, t(`tool.${key}`)));
-          rows.push(
-            h(
-              'span',
-              { key: `${key}-value`, className: 'ocgu_panel_dd', 'data-tone': tone },
-              `${Math.round(percent * 10) / 10}%`,
-            ),
-          );
           rows.push(
             h(
               'div',
-              { key: `${key}-bar`, className: 'ocgu_panel_bar', 'aria-hidden': true },
-              h('span', { className: 'ocgu_panel_fill', 'data-tone': tone, style: { width: `${percent}%` } }),
+              { key, className: 'ocgu_panel_row' },
+              h(
+                'div',
+                { className: 'ocgu_panel_rowHead' },
+                h('span', { className: 'ocgu_panel_label' }, t(`tool.${key}`)),
+                h('strong', { className: 'ocgu_panel_value', 'data-tone': tone }, formatPercent(percent)),
+              ),
+              h(
+                'div',
+                { className: 'ocgu_panel_bar', 'aria-hidden': true },
+                h('span', { className: 'ocgu_panel_fill', 'data-tone': tone, style: { width: `${percent}%` } }),
+              ),
+              h('span', { className: 'ocgu_panel_meta' }, meta),
             ),
           );
-          rows.push(h('div', { key: `${key}-meta`, className: 'ocgu_panel_meta' }, meta));
         }
       }
 
@@ -350,36 +354,7 @@ window.__ModuleLoader__.load({
               { className: 'ocgu_panel_titleIcon', 'aria-hidden': true },
               h(UsageRing, { percent: headlinePercent, tone: headlineTone }),
             ),
-            h('span', { className: 'ocgu_panel_titleText' }, t('panel.title')),
-          ),
-          ready
-            ? h(
-                'span',
-                { className: 'ocgu_panel_titleValue' },
-                h('span', { className: 'ocgu_panel_titleValueLabel' }, t(`win.${headlineKey}`)),
-                h(
-                  'span',
-                  { className: 'ocgu_panel_titleValuePercent', 'data-tone': headlineTone },
-                  `${Math.round(headlinePercent * 10) / 10}%`,
-                ),
-              )
-            : null,
-        ),
-        h('div', { className: 'ocgu_panel_titleRule' }),
-        status !== null ? h('div', { className: 'ocgu_panel_status' }, status) : null,
-        message !== null ? h('div', { className: 'ocgu_panel_message' }, message) : null,
-        rows.length > 0 ? h('div', { className: 'ocgu_panel_details' }, rows) : null,
-        snapshot?.useBalance === true ? h('div', { className: 'ocgu_panel_note' }, t('tool.balance')) : null,
-        h(
-          'div',
-          { className: 'ocgu_panel_footer' },
-          h(
-            'div',
-            { className: 'ocgu_panel_footerInfo' },
-            h('div', { className: 'ocgu_panel_source' }, `${t('panel.source')}: ${sourceText}`),
-            fetched !== ''
-              ? h('div', { className: 'ocgu_panel_updated' }, `${t('tool.updated')} ${fetched}`)
-              : null,
+            h('strong', { className: 'ocgu_panel_titleText' }, t('panel.title')),
           ),
           h(
             'button',
@@ -391,6 +366,18 @@ window.__ModuleLoader__.load({
             },
             busy === true ? t('panel.refreshing') : t('panel.refresh'),
           ),
+        ),
+        status !== null ? h('div', { className: 'ocgu_panel_status' }, status) : null,
+        message !== null ? h('div', { className: 'ocgu_panel_message' }, message) : null,
+        rows.length > 0 ? h('div', { className: 'ocgu_panel_rows' }, rows) : null,
+        snapshot?.useBalance === true ? h('div', { className: 'ocgu_panel_note' }, t('tool.balance')) : null,
+        h(
+          'div',
+          { className: 'ocgu_panel_footer' },
+          h('span', { className: 'ocgu_panel_source' }, `${t('panel.source')}: ${sourceText}`),
+          fetched !== ''
+            ? h('span', { className: 'ocgu_panel_updated' }, `${t('tool.updated')} ${fetched}`)
+            : null,
         ),
       );
     }
@@ -515,18 +502,16 @@ window.__ModuleLoader__.load({
 
       const segments = [];
       if (ready) {
-        WINDOW_KEYS.forEach((key, index) => {
+        WINDOW_KEYS.forEach((key) => {
           const window = snapshot.windows?.[key];
           const percent = clampPercent(window?.percent ?? 0);
-          const percentText = `${Math.round(percent * 10) / 10}%`;
-          if (index > 0) segments.push(h('span', { key: `sep-${key}`, className: 'ocgu_sep', 'aria-hidden': true }, '·'));
           segments.push(
             h(
               'span',
               { key, className: 'ocgu_seg' },
-              h('span', { className: 'ocgu_name' }, t(`win.${key}`)),
               h(UsageRing, { percent, tone: toneOf(percent) }),
-              h('span', { className: 'ocgu_pct' }, percentText),
+              h('span', { className: 'ocgu_name' }, t(`win.${key}`)),
+              h('span', { className: 'ocgu_pct' }, formatPercent(percent)),
             ),
           );
         });
@@ -577,7 +562,6 @@ window.__ModuleLoader__.load({
             h(
               'span',
               { className: 'ocgu_mark', 'aria-hidden': true },
-              h('span', { className: 'ocgu_dot', 'data-tone': tone }),
               h('span', { className: 'ocgu_brand' }, t('brand')),
             ),
             content,
@@ -591,57 +575,46 @@ window.__ModuleLoader__.load({
     // window names ellipsize, and the pill clips the rest — nowrap text must
     // never spill over a neighbouring pill on a thin window.
     const CSS = `
-.ocgu_anchor{min-width:0;font-size:calc(var(--dsh-content-font-size-secondary,13px) - 1px);line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));display:inline-flex}
-.ocgu_pill{box-sizing:border-box;border-radius:var(--dsw-radius-sm);max-width:100%;min-width:0;overflow:hidden;color:var(--dsw-alias-label-tertiary);font:inherit;font-variant-numeric:tabular-nums;line-height:inherit;white-space:nowrap;background:0 0;border:none;align-items:center;gap:6px;padding:1px 8px;display:inline-flex;cursor:pointer}
-.ocgu_pill:hover,.ocgu_pill[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}
+.ocgu_anchor{min-width:0;display:inline-flex}
+.ocgu_pill{box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l4);background:var(--dsw-alias-bg-layer-2,transparent);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;line-height:16px;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;max-width:100%;min-width:0;overflow:hidden}
+.ocgu_pill:hover,.ocgu_pill[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover)}
 .ocgu_mark{align-items:center;gap:5px;display:inline-flex;flex:none}
-.ocgu_dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-label-tertiary);flex:none}
-.ocgu_dot[data-tone=warn]{background:var(--dsw-alias-state-warn-primary)}
-.ocgu_dot[data-tone=danger],.ocgu_dot[data-tone=error]{background:var(--dsw-alias-state-error-primary)}
-.ocgu_dot[data-tone=muted]{background:var(--dsw-alias-label-tertiary)}
-.ocgu_brand{font-weight:400;color:inherit;letter-spacing:.01em}
-.ocgu_seg{align-items:center;gap:5px;display:inline-flex;min-width:0}
+.ocgu_brand{font-weight:600;color:inherit;letter-spacing:.01em}
+.ocgu_seg{align-items:center;gap:4px;display:inline-flex;min-width:0}
 .ocgu_name{color:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ocgu_ring{flex:none}
-.ocgu_ring_track{fill:none;stroke:var(--dsw-alias-border-l3);stroke-width:2px}
-.ocgu_ring_fill{fill:none;stroke:var(--dsw-alias-label-tertiary);stroke-width:2px;stroke-linecap:round;transition:stroke-dasharray .35s ease}
+.ocgu_ring_track{fill:none;stroke:var(--dsw-alias-border-l4);stroke-width:2px}
+.ocgu_ring_fill{fill:none;stroke:var(--dsw-alias-state-success-primary);stroke-width:2px;stroke-linecap:round;transition:stroke-dasharray .35s ease}
 .ocgu_ring_fill[data-tone=warn]{stroke:var(--dsw-alias-state-warn-primary)}
 .ocgu_ring_fill[data-tone=danger]{stroke:var(--dsw-alias-state-error-primary)}
 .ocgu_pct{color:inherit;flex:none}
-.ocgu_sep{color:var(--dsw-alias-separator-primary);margin:0 2px;flex:none}
 .ocgu_status{color:var(--dsw-alias-label-tertiary);min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ocgu_pill[data-tone=error]{color:var(--dsw-alias-state-error-primary)}
-.ocgu_panel{position:fixed;z-index:1100;box-sizing:border-box;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-menu);width:max-content;min-width:min(300px,100vw - 24px);max-width:min(440px,100vw - 24px);backdrop-filter:var(--dsw-menu-backdrop-filter);--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-secondary);cursor:default;border:0;padding:16px;font-size:12px;line-height:18px;outline:none}
-.ocgu_panel_titleRow{align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px;font-weight:500;color:var(--dsw-alias-label-primary);display:flex}
+.ocgu_panel{position:fixed;z-index:1100;box-sizing:border-box;width:300px;max-width:min(300px,100vw - 24px);border-radius:12px;border:.5px solid var(--dsw-alias-border-l4);background:var(--dsw-specific-menu);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-primary);cursor:default;padding:12px;font-size:12px;line-height:18px;display:flex;flex-direction:column;gap:10px;outline:none}
+.ocgu_panel_titleRow{align-items:center;justify-content:space-between;gap:8px;display:flex}
 .ocgu_panel_titleLabel{align-items:center;gap:6px;min-width:0;display:inline-flex}
 .ocgu_panel_titleIcon{display:inline-flex;flex:none;color:var(--dsw-alias-label-tertiary)}
-.ocgu_panel_titleText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ocgu_panel_titleValue{align-items:baseline;gap:4px;flex:none;display:inline-flex;font-variant-numeric:tabular-nums}
-.ocgu_panel_titleValueLabel{color:var(--dsw-alias-label-tertiary);font-weight:400;font-size:11px}
-.ocgu_panel_titleValuePercent{font-weight:500;font-variant-numeric:tabular-nums}
-.ocgu_panel_titleValuePercent[data-tone=warn]{color:var(--dsw-alias-state-warn-primary)}
-.ocgu_panel_titleValuePercent[data-tone=danger]{color:var(--dsw-alias-state-error-primary)}
-.ocgu_panel_titleRule{border-top:1px solid var(--dsw-alias-border-l2);margin-bottom:10px}
-.ocgu_panel_status{color:var(--dsw-alias-label-secondary)}
-.ocgu_panel_message{color:var(--dsw-alias-label-tertiary);margin-top:2px;word-break:break-word}
-.ocgu_panel_details{display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);gap:6px 16px;margin:0}
-.ocgu_panel_dt{color:var(--dsw-alias-label-tertiary);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ocgu_panel_dd{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;text-align:right;min-width:0;font-weight:500}
-.ocgu_panel_dd[data-tone=warn]{color:var(--dsw-alias-state-warn-primary)}
-.ocgu_panel_dd[data-tone=danger]{color:var(--dsw-alias-state-error-primary)}
-.ocgu_panel_bar{grid-column:1 / -1;height:4px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);overflow:hidden}
-.ocgu_panel_fill{height:100%;border-radius:999px;background:var(--dsw-alias-brand-primary);display:block;transition:width .35s ease}
-.ocgu_panel_fill[data-tone=warn]{background:var(--dsw-alias-state-warn-primary)}
-.ocgu_panel_fill[data-tone=danger]{background:var(--dsw-alias-state-error-primary)}
-.ocgu_panel_meta{grid-column:1 / -1;color:var(--dsw-alias-label-tertiary);font-size:11px;font-variant-numeric:tabular-nums}
-.ocgu_panel_note{color:var(--dsw-alias-label-tertiary);margin-top:12px;border-top:1px solid var(--dsw-alias-border-l2);padding-top:8px}
-.ocgu_panel_footer{align-items:flex-end;gap:8px;border-top:1px solid var(--dsw-alias-border-l2);margin-top:12px;padding-top:8px;display:flex}
-.ocgu_panel_footerInfo{display:flex;flex-direction:column;min-width:0}
-.ocgu_panel_source{color:var(--dsw-alias-label-tertiary);font-size:11px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ocgu_panel_updated{color:var(--dsw-alias-label-tertiary);font-size:11px;font-variant-numeric:tabular-nums;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ocgu_panel_refresh{margin-left:auto;box-sizing:border-box;border-radius:var(--dsw-radius-sm);color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-interactive-bg-hover);border:none;cursor:pointer;font:inherit;font-size:11px;padding:3px 10px;flex:none}
+.ocgu_panel_titleText{font-size:13px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ocgu_panel_refresh{box-sizing:border-box;height:24px;padding:0 8px;border-radius:6px;border:.5px solid var(--dsw-alias-border-l4);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:11px;cursor:pointer;flex:none}
 .ocgu_panel_refresh:hover{color:var(--dsw-alias-label-primary)}
 .ocgu_panel_refresh:disabled{cursor:default;opacity:.6}
+.ocgu_panel_status{color:var(--dsw-alias-label-tertiary)}
+.ocgu_panel_message{color:var(--dsw-alias-label-tertiary);word-break:break-word}
+.ocgu_panel_rows{display:flex;flex-direction:column;gap:10px}
+.ocgu_panel_row{display:flex;flex-direction:column;gap:4px}
+.ocgu_panel_rowHead{align-items:center;justify-content:space-between;gap:8px;display:flex}
+.ocgu_panel_label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ocgu_panel_value{font-variant-numeric:tabular-nums;font-weight:600}
+.ocgu_panel_value[data-tone=warn]{color:var(--dsw-alias-state-warn-primary)}
+.ocgu_panel_value[data-tone=danger]{color:var(--dsw-alias-state-error-primary)}
+.ocgu_panel_bar{height:4px;border-radius:999px;background:var(--dsw-alias-border-l4);overflow:hidden}
+.ocgu_panel_fill{height:100%;border-radius:999px;background:var(--dsw-alias-state-success-primary);display:block;transition:width .35s ease}
+.ocgu_panel_fill[data-tone=warn]{background:var(--dsw-alias-state-warn-primary)}
+.ocgu_panel_fill[data-tone=danger]{background:var(--dsw-alias-state-error-primary)}
+.ocgu_panel_meta{color:var(--dsw-alias-label-tertiary);font-size:11px;font-variant-numeric:tabular-nums}
+.ocgu_panel_note{color:var(--dsw-alias-label-tertiary);font-size:11px}
+.ocgu_panel_footer{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--dsw-alias-label-tertiary);font-size:11px}
+.ocgu_panel_source,.ocgu_panel_updated{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 `;
 
     /** Register the meter in the composer dock and own its stylesheet. */

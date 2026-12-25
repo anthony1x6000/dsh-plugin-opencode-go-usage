@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Composer-dock meter restyled to match the Antigravity and Command Code usage
+  meters: a bordered pill (24px tall, 999px radius, 0.5px border, 11px type,
+  `Go` label) with green/amber/red rings and whole-percent readings, and a
+  300px detail card with a title row + Refresh button and one progress row per
+  window.
 - English-only: translated the README, the package description and source
   comments, removed the `zh` client dictionary and `locale/zh.json`, and made
   the validator check `locale/en.json`.
